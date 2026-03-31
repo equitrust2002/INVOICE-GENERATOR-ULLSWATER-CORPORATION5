@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ULLSWATER | TOTAL MIRROR SYSTEM</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root { --primary: #1a2a3a; --border: #000; --bg: #f0f2f5; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact; }
+        
+        body { font-family: 'Helvetica', Arial, sans-serif; background: var(--bg); margin: 0; padding: 10px; }
+        
+        /* Container stays A4 on Desktop, Responsive on Mobile */
+        .form-container { 
+            width: 100%; max-width: 210mm; min-height: 297mm; 
+            background: white; margin: 0 auto; padding: 10mm; 
+            border: 1px solid #000; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .header { display: flex; flex-wrap: wrap; justify-content: space-between; border-bottom: 4px solid var(--primary); padding-bottom: 15px; margin-bottom: 20px; gap: 15px; }
+        .corp-title { font-weight: 900; font-size: 24px; width: 100%; border: none; color: var(--primary); text-transform: uppercase; }
+        
+        #qrcode-container { border: 1px solid var(--border); padding: 5px; background: #fff; text-align: center; width: 140px; margin: 0 auto; }
+        .qr-label { font-size: 8px; font-weight: bold; margin-top: 4px; text-transform: uppercase; color: var(--primary); }
+
+        /* Table Responsiveness */
+        .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { border: 1px solid var(--border); padding: 8px; font-size: 11px; }
+        .bg-blue { background: var(--primary); color: white; font-weight: bold; text-transform: uppercase; }
+        
+        input, textarea { width: 100%; border: none; outline: none; font-family: inherit; font-size: 14px; background: transparent; padding: 4px; }
+        textarea { resize: none; overflow: hidden; display: block; }
+        input[type="number"] { -moz-appearance: textfield; }
+
+        .grand-total-row { background: #f2f2f2; font-weight: bold; font-size: 14px; }
+
+        .footer-grid { display: grid; grid-template-columns: 1fr; gap: 20px; margin-top: 30px; }
+        @media (min-width: 768px) { .footer-grid { grid-template-columns: 1.8fr 1fr; } }
+
+        .notes-box { border: 1px solid var(--border); padding: 10px; min-height: 100px; }
+        .sig-line { border-top: 2px solid var(--border); margin-top: 40px; padding-top: 5px; text-align: center; font-weight: bold; }
+
+        /* Mobile Controls */
+        .controls { width: 100%; max-width: 210mm; margin: 20px auto; text-align: center; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; padding-bottom: 50px; }
+        button { padding: 12px; cursor: pointer; border: none; color: white; font-weight: bold; border-radius: 6px; font-size: 12px; text-transform: uppercase; }
+        .btn-add { background: var(--primary); width: 100%; margin-top: 10px; padding: 15px; }
+
+        @media print { 
+            .controls, .btn-add, .action-col, .no-print { display: none !important; }
+            body { background: white; padding: 0; margin: 0; }
+            .form-container { border: none; box-shadow: none; width: 100%; padding: 0; }
+            .table-responsive { overflow: visible; }
+        }
+
+        /* Portrait Adjustments for Phones */
+        @media (max-width: 600px) {
+            .form-container { padding: 5mm; }
+            .corp-title { font-size: 20px; }
+            #qrcode-container { width: 120px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="form-container">
+    <div class="header">
+        <div style="flex: 1; min-width: 250px;">
+            <input type="text" id="corpName" class="corp-title" value="ULLSWATER CORPORATION" oninput="saveData()">
+            <input type="text" id="corpSub" value="OFFICIAL INVOICE" style="letter-spacing: 2px; font-weight: bold;" oninput="saveData()">
+            <div style="margin-top: 15px; font-weight: bold;">
+                INV NO: <input type="text" id="invNo" style="width: 180px; border-bottom: 2px solid var(--primary); font-weight: bold;" placeholder="ULW-2026-001" oninput="saveData()">
+            </div>
+        </div>
+        <div id="qrcode-container">
+            <div id="qrcode"></div>
+            <div class="qr-label">DATA MIRROR</div>
+        </div>
+    </div>
+
+    <table style="min-width: 100%;">
+        <tr>
+            <td width="50%"><strong>DATE:</strong> <input type="date" id="invDate" oninput="saveData()"></td>
+            <td width="50%"><strong>CLIENT TIN:</strong> <input type="text" id="clientTin" placeholder="000-000-000-000" oninput="saveData()"></td>
+        </tr>
+        <tr>
+            <td colspan="2" style="min-height: 60px; vertical-align: top;">
+                <strong>BILL TO:</strong>
+                <textarea id="clientName" placeholder="Recipient Details..." oninput="autoExpand(this); saveData()" style="font-weight: bold; margin-top: 5px;"></textarea>
+            </td>
+        </tr>
+    </table>
+
+    <div class="table-responsive">
+        <table id="invTable">
+            <thead>
+                <tr class="bg-blue">
+                    <th width="15%">Source</th>
+                    <th>Description</th>
+                    <th width="10%">Qty</th>
+                    <th width="15%">Price</th>
+                    <th width="12%">Deduct</th>
+                    <th width="18%">Total</th>
+                    <th class="action-col" width="40px"></th>
+                </tr>
+            </thead>
+            <tbody id="invBody"></tbody>
+            <tfoot>
+                <tr class="grand-total-row">
+                    <td colspan="5" style="text-align: right; padding-right: 15px;">GRAND TOTAL (PHP):</td>
+                    <td id="grandTotal" style="text-align: center; color: var(--primary);">0.00</td>
+                    <td class="action-col"></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    
+    <button class="btn-add no-print" onclick="addRow()">+ ADD SERVICE/ITEM LINE</button>
+
+    <div class="footer-grid">
+        <div class="notes-box">
+            <div style="font-size: 10px; font-weight: bold; color: #555; margin-bottom: 5px;">NOTES / TERMS:</div>
+            <textarea id="invNotes" placeholder="Payment terms..." oninput="autoExpand(this); saveData()"></textarea>
+        </div>
+        <div style="display: flex; flex-direction: column; justify-content: flex-end;">
+            <div class="sig-line">
+                <input type="text" id="signatoryName" value="AUTHORIZED SIGNATORY" style="text-align: center; font-weight: bold;" oninput="saveData()">
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="controls no-print">
+    <button style="background: #27ae60;" onclick="window.print()">PRINT / PDF</button>
+    <button style="background: #e67e22;" onclick="exportCSV()">CSV MIRROR</button>
+    <button style="background: #8e44ad;" onclick="saveJSON()">SAVE JSON</button>
+    <button style="background: #2980b9;" onclick="document.getElementById('bulkInput').click()">LOAD BULK</button>
+    <button style="background: #c0392b;" onclick="clearForm()">RESET</button>
+    <input type="file" id="bulkInput" style="display:none" multiple onchange="loadBulk(event)">
+</div>
+
+<script>
+    let qrTimeout;
+    function autoExpand(el) { el.style.height = 'auto'; el.style.height = (el.scrollHeight) + 'px'; }
+
+    function getNextInvoiceNumber() {
+        const lastFullInv = localStorage.getItem('ULLSWATER_LAST_SERIAL');
+        const currentYear = new Date().getFullYear();
+        const prefix = `ULW-${currentYear}-`;
+        if (!lastFullInv || !lastFullInv.startsWith(prefix)) return prefix + "001";
+        const parts = lastFullInv.split('-');
+        const lastNum = parseInt(parts[parts.length - 1]);
+        return prefix + (lastNum + 1).toString().padStart(3, '0');
+    }
+
+    function addRow(src="", d="", q=0, p=0, ded=0) {
+        const tbody = document.getElementById('invBody');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><input type="text" class="src" value="${src}" style="text-align:center; text-transform:uppercase;"></td>
+            <td><textarea class="desc" oninput="autoExpand(this); saveData()">${d}</textarea></td>
+            <td><input type="number" class="qty" value="${q}" oninput="calc(); saveData()" style="text-align:center;" inputmode="decimal"></td>
+            <td><input type="number" class="price" value="${p}" oninput="calc(); saveData()" style="text-align:center;" inputmode="decimal"></td>
+            <td><input type="number" class="deduct" value="${ded}" oninput="calc(); saveData()" style="text-align:center;" inputmode="decimal"></td>
+            <td class="row-total" style="font-weight:bold; text-align:center;">0.00</td>
+            <td class="action-col" style="text-align:center;"><button style="background:#c0392b; color:white; border-radius:50%; width:30px; height:30px; padding:0;" onclick="this.parentElement.parentElement.remove(); calc(); saveData()">✕</button></td>
+        `;
+        tbody.appendChild(tr);
+        autoExpand(tr.querySelector('.desc'));
+        calc();
+    }
+
+    async function loadBulk(event) {
+        const files = event.target.files;
+        if (!files.length) return;
+        for (let file of files) {
+            try {
+                const text = await file.text();
+                const data = JSON.parse(text);
+                const fileDate = data.date || "N/A";
+                if (data.items) {
+                    data.items.forEach(item => {
+                        const datedSource = `[${fileDate}] ${item.src || ''}`.trim();
+                        addRow(datedSource, item.d, item.q, item.p, item.ded);
+                    });
+                }
+            } catch (err) { console.error("Load Error", err); }
+        }
+        event.target.value = ''; 
+        calc(); saveData();
+    }
+
+    function calc() {
+        let grand = 0;
+        document.querySelectorAll('#invBody tr').forEach(r => {
+            let q = parseFloat(r.querySelector('.qty').value) || 0;
+            let p = parseFloat(r.querySelector('.price').value) || 0;
+            let d = parseFloat(r.querySelector('.deduct').value) || 0;
+            let total = (q * p) - d;
+            r.querySelector('.row-total').innerText = total.toFixed(2);
+            grand += total;
+        });
+        document.getElementById('grandTotal').innerText = grand.toLocaleString(undefined, {minimumFractionDigits: 2});
+        updateQRCode();
+    }
+
+    function getFormData() {
+        return {
+            inv: document.getElementById('invNo').value,
+            date: document.getElementById('invDate').value,
+            tin: document.getElementById('clientTin').value,
+            client: document.getElementById('clientName').value,
+            notes: document.getElementById('invNotes').value,
+            signatory: document.getElementById('signatoryName').value,
+            total: document.getElementById('grandTotal').innerText,
+            items: Array.from(document.querySelectorAll('#invBody tr')).map(r => {
+                let i = r.querySelectorAll('input, textarea');
+                return { src: i[0].value, d: i[1].value, q: i[2].value, p: i[3].value, ded: i[4].value, total: r.querySelector('.row-total').innerText };
+            })
+        };
+    }
+
+    function updateQRCode() {
+        clearTimeout(qrTimeout);
+        qrTimeout = setTimeout(() => {
+            const d = getFormData();
+            let mirror = `ULLSWATER|${d.inv}|${d.date}|TOTAL:${d.total}`;
+            const qrDiv = document.getElementById("qrcode");
+            qrDiv.innerHTML = ""; 
+            new QRCode(qrDiv, { text: mirror, width: 120, height: 120 });
+        }, 1000);
+    }
+
+    function exportCSV() {
+        const d = getFormData();
+        let csv = "INV_NO,DATE,CLIENT,ITEM_SRC,DESCRIPTION,QTY,PRICE,DEDUCT,LINE_TOTAL,GRAND_TOTAL\n";
+        d.items.forEach(i => {
+            csv += `"${d.inv}","${d.date}","${d.client.replace(/\n/g,' ')}","${i.src}","${i.d.replace(/\n/g,' ')}","${i.q}","${i.p}","${i.ded}","${i.total}","${d.total}"\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `MIRROR_${d.inv}.csv`; a.click();
+    }
+
+    function saveJSON() {
+        const d = getFormData();
+        const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `INV_${d.inv}.json`; a.click();
+    }
+
+    function saveData() { 
+        const data = getFormData();
+        localStorage.setItem('ULLSWATER_TOTAL_MIRROR', JSON.stringify(data));
+        if (data.inv) localStorage.setItem('ULLSWATER_LAST_SERIAL', data.inv);
+    }
+
+    function clearForm() { 
+        if(confirm("Generate new invoice?")) { localStorage.removeItem('ULLSWATER_TOTAL_MIRROR'); location.reload(); } 
+    }
+
+    window.onload = () => {
+        const saved = JSON.parse(localStorage.getItem('ULLSWATER_TOTAL_MIRROR'));
+        if(saved) {
+            document.getElementById('invNo').value = saved.inv || "";
+            document.getElementById('invDate').value = saved.date || "";
+            document.getElementById('clientTin').value = saved.tin || "";
+            document.getElementById('clientName').value = saved.client || "";
+            document.getElementById('invNotes').value = saved.notes || "";
+            document.getElementById('signatoryName').value = saved.signatory || "";
+            if (saved.items) saved.items.forEach(item => addRow(item.src, item.d, item.q, item.p, item.ded));
+        } else {
+            addRow();
+            document.getElementById('invDate').valueAsDate = new Date();
+            document.getElementById('invNo').value = getNextInvoiceNumber();
+        }
+        calc();
+    };
+</script>
+</body>
+</html>
